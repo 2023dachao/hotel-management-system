@@ -1,0 +1,520 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum EmployeeStatus {
+  ACTIVE   @map("active")
+  INACTIVE @map("inactive")
+  LOCKED   @map("locked")
+
+  @@map("employee_status")
+}
+
+enum RoleStatus {
+  ACTIVE   @map("active")
+  INACTIVE @map("inactive")
+
+  @@map("role_status")
+}
+
+enum HotelStatus {
+  ACTIVE   @map("active")
+  INACTIVE @map("inactive")
+
+  @@map("hotel_status")
+}
+
+enum RoomTypeStatus {
+  ACTIVE   @map("active")
+  INACTIVE @map("inactive")
+
+  @@map("room_type_status")
+}
+
+enum RoomOperationalStatus {
+  ACTIVE   @map("active")
+  INACTIVE @map("inactive")
+
+  @@map("room_operational_status")
+}
+
+enum RoomCleanStatus {
+  CLEAN    @map("clean")
+  DIRTY    @map("dirty")
+  CLEANING @map("cleaning")
+
+  @@map("room_clean_status")
+}
+
+enum RoomStatus {
+  VACANT_CLEAN @map("vacant_clean")
+  VACANT_DIRTY @map("vacant_dirty")
+  OCCUPIED     @map("occupied")
+  INACTIVE     @map("inactive")
+
+  @@map("room_status")
+}
+
+enum GuestGender {
+  MALE   @map("male")
+  FEMALE @map("female")
+  OTHER  @map("other")
+
+  @@map("guest_gender")
+}
+
+enum CheckInStatus {
+  ACTIVE      @map("active")
+  CHECKED_OUT @map("checked_out")
+  CANCELLED   @map("cancelled")
+
+  @@map("check_in_status")
+}
+
+enum ReservationStatus {
+  PENDING    @map("pending")
+  CHECKED_IN @map("checked_in")
+  CANCELLED  @map("cancelled")
+  NO_SHOW    @map("no_show")
+
+  @@map("reservation_status")
+}
+
+enum PaymentMethod {
+  CASH      @map("cash")
+  WECHAT    @map("wechat")
+  ALIPAY    @map("alipay")
+  BANK_CARD @map("bank_card")
+  OTHER     @map("other")
+
+  @@map("payment_method")
+}
+
+enum FinanceBusinessType {
+  CHECK_IN_DEPOSIT    @map("check_in_deposit")
+  CHECK_OUT_SETTLEMENT @map("check_out_settlement")
+  RESERVATION_PREPAY  @map("reservation_prepay")
+  REFUND              @map("refund")
+  SUPPLEMENT          @map("supplement")
+  ROOM_FEE_INCOME     @map("room_fee_income")
+  DEPOSIT_COLLECTED   @map("deposit_collected")
+  DEPOSIT_REFUNDED    @map("deposit_refunded")
+  DEPOSIT_DEDUCTION   @map("deposit_deduction")
+  DAMAGE_COMPENSATION @map("damage_compensation")
+  EXTRA_CONSUMPTION   @map("extra_consumption")
+
+  @@map("finance_business_type")
+}
+
+model Hotel {
+  id          String      @id @default(uuid()) @map("hotel_id") @db.Uuid
+  name        String      @db.VarChar(120)
+  contactName String?     @map("contact_name") @db.VarChar(50)
+  address     String?
+  phone       String?     @db.VarChar(30)
+  planName    String      @default("基础版") @map("plan_name") @db.VarChar(50)
+  expiresAt   DateTime?   @map("expires_at") @db.Timestamptz(6)
+  status      HotelStatus @default(ACTIVE)
+  remark      String?
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employees           Employee[]
+  roomTypes           RoomType[]
+  rooms               Room[]
+  guests              Guest[]
+  checkIns            CheckIn[]
+  reservations        Reservation[]
+  checkOuts           CheckOut[]
+  financeTransactions FinanceTransaction[]
+  operationLogs       OperationLog[]
+  setting             HotelSetting?
+
+  @@index([status])
+  @@map("hotels")
+}
+
+model Employee {
+  employeeId            String         @id @default(uuid()) @map("employee_id") @db.Uuid
+  hotelId               String?        @map("hotel_id") @db.Uuid
+  employeeName          String         @map("employee_name") @db.VarChar(50)
+  loginName             String         @unique @map("login_name") @db.VarChar(50)
+  phone                 String?        @db.VarChar(30)
+  position              String?        @db.VarChar(50)
+  passwordHash          String         @map("password_hash")
+  status                EmployeeStatus @default(ACTIVE)
+  passwordResetRequired Boolean        @default(true) @map("password_reset_required")
+  failedLoginCount      Int            @default(0) @map("failed_login_count")
+  lockedUntil           DateTime?      @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt           DateTime?      @map("last_login_at") @db.Timestamptz(6)
+  remark                String?
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel           Hotel?         @relation(fields: [hotelId], references: [id])
+  employeeRoles   EmployeeRole[]
+  createdRoomTypes RoomType[]     @relation("RoomTypeCreatedBy")
+  createdRooms     Room[]         @relation("RoomCreatedBy")
+  createdCheckIns  CheckIn[]      @relation("CheckInCreatedBy")
+  createdCheckOuts CheckOut[]     @relation("CheckOutCreatedBy")
+  createdReservations Reservation[] @relation("ReservationCreatedBy")
+  financeTransactions FinanceTransaction[] @relation("FinanceTransactionCreatedBy")
+  operationLogs OperationLog[] @relation("OperationLogEmployee")
+
+  @@unique([hotelId, phone])
+  @@index([hotelId])
+  @@index([status])
+  @@index([employeeName])
+  @@map("employees")
+}
+
+model Role {
+  roleId      String     @id @default(uuid()) @map("role_id") @db.Uuid
+  roleName    String     @unique @map("role_name") @db.VarChar(50)
+  description String?
+  dataScope   String     @default("all") @map("data_scope") @db.VarChar(30)
+  status      RoleStatus @default(ACTIVE)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employeeRoles   EmployeeRole[]
+  rolePermissions RolePermission[]
+
+  @@index([status])
+  @@map("roles")
+}
+
+model EmployeeRole {
+  employeeId String @map("employee_id") @db.Uuid
+  roleId     String @map("role_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [employeeId], references: [employeeId], onDelete: Cascade)
+  role     Role     @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
+
+  @@id([employeeId, roleId])
+  @@index([roleId])
+  @@map("employee_roles")
+}
+
+model Permission {
+  permissionCode String   @id @map("permission_code") @db.VarChar(80)
+  moduleCode     String   @map("module_code") @db.VarChar(40)
+  actionCode     String   @map("action_code") @db.VarChar(40)
+  description    String?  @db.VarChar(200)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+
+  @@index([moduleCode, actionCode])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId         String   @map("role_id") @db.Uuid
+  permissionCode String   @map("permission_code") @db.VarChar(80)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionCode], references: [permissionCode], onDelete: Cascade)
+
+  @@id([roleId, permissionCode])
+  @@index([permissionCode])
+  @@map("role_permissions")
+}
+
+model RoomType {
+  roomTypeId      String         @id @default(uuid()) @map("room_type_id") @db.Uuid
+  hotelId         String         @map("hotel_id") @db.Uuid
+  roomTypeCode    String?        @map("room_type_code") @db.VarChar(30)
+  roomTypeName    String         @map("room_type_name") @db.VarChar(80)
+  basePrice       Decimal        @map("base_price") @db.Decimal(12, 2)
+  maxOccupancy    Int            @default(2) @map("max_occupancy")
+  bedType         String?        @map("bed_type") @db.VarChar(100)
+  areaSqm         Decimal?       @map("area_sqm") @db.Decimal(8, 2)
+  breakfastPolicy String         @default("none") @map("breakfast_policy") @db.VarChar(30)
+  remark          String?
+  status          RoomTypeStatus @default(ACTIVE)
+  sortOrder       Int            @default(0) @map("sort_order")
+  createdById     String?        @map("created_by") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel     Hotel     @relation(fields: [hotelId], references: [id])
+  createdBy Employee? @relation("RoomTypeCreatedBy", fields: [createdById], references: [employeeId])
+  rooms     Room[]
+  reservations Reservation[]
+
+  @@unique([hotelId, roomTypeCode])
+  @@unique([hotelId, roomTypeName])
+  @@index([hotelId])
+  @@index([status, sortOrder])
+  @@map("room_types")
+}
+
+model Room {
+  roomId            String                @id @default(uuid()) @map("room_id") @db.Uuid
+  hotelId           String                @map("hotel_id") @db.Uuid
+  roomTypeId        String                @map("room_type_id") @db.Uuid
+  roomNo            String                @map("room_no") @db.VarChar(30)
+  building          String?               @db.VarChar(50)
+  floor             String?               @db.VarChar(20)
+  direction         String?               @db.VarChar(50)
+  status            RoomStatus            @default(VACANT_CLEAN)
+  operationalStatus RoomOperationalStatus @default(ACTIVE) @map("operational_status")
+  cleanStatus       RoomCleanStatus       @default(CLEAN) @map("clean_status")
+  remark            String?
+  sortOrder         Int                   @default(0) @map("sort_order")
+  createdById       String?               @map("created_by") @db.Uuid
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel     Hotel     @relation(fields: [hotelId], references: [id])
+  roomType  RoomType  @relation(fields: [roomTypeId], references: [roomTypeId])
+  createdBy Employee? @relation("RoomCreatedBy", fields: [createdById], references: [employeeId])
+  checkIns  CheckIn[]
+  checkOuts CheckOut[]
+  reservations Reservation[]
+  financeTransactions FinanceTransaction[]
+
+  @@unique([hotelId, roomNo])
+  @@index([hotelId])
+  @@index([roomTypeId])
+  @@index([status])
+  @@index([operationalStatus, cleanStatus])
+  @@index([floor])
+  @@index([sortOrder, roomNo])
+  @@map("rooms")
+}
+
+model Guest {
+  guestId     String      @id @default(uuid()) @map("guest_id") @db.Uuid
+  hotelId     String      @map("hotel_id") @db.Uuid
+  guestName   String      @map("guest_name") @db.VarChar(50)
+  phone       String?     @db.VarChar(30)
+  idCardNo    String?     @map("id_card_no") @db.VarChar(30)
+  gender      GuestGender @default(OTHER)
+  memberLevel String      @default("REGULAR") @map("member_level") @db.VarChar(30)
+  source      String      @default("WALK_IN") @db.VarChar(30)
+  remark      String?
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel Hotel @relation(fields: [hotelId], references: [id])
+  checkIns  CheckIn[]
+  checkOuts CheckOut[]
+  reservations Reservation[]
+  financeTransactions FinanceTransaction[]
+
+  @@unique([hotelId, phone])
+  @@unique([hotelId, idCardNo])
+  @@index([hotelId])
+  @@index([guestName])
+  @@index([memberLevel])
+  @@index([source])
+  @@map("guests")
+}
+
+model CheckIn {
+  checkInId          String        @id @default(uuid()) @map("check_in_id") @db.Uuid
+  hotelId            String        @map("hotel_id") @db.Uuid
+  checkInNo          String        @unique @map("check_in_no") @db.VarChar(40)
+  roomId             String        @map("room_id") @db.Uuid
+  guestId            String        @map("guest_id") @db.Uuid
+  checkInAt          DateTime      @map("check_in_at") @db.Timestamptz(6)
+  expectedCheckOutAt DateTime      @map("expected_check_out_at") @db.Timestamptz(6)
+  actualCheckOutAt   DateTime?     @map("actual_check_out_at") @db.Timestamptz(6)
+  stayDays           Int           @map("stay_days")
+  depositAmount      Decimal       @default(0) @map("deposit_amount") @db.Decimal(12, 2)
+  roomFeeAmount      Decimal       @default(0) @map("room_fee_amount") @db.Decimal(12, 2)
+  guestCount         Int           @default(1) @map("guest_count")
+  status             CheckInStatus @default(ACTIVE)
+  reservationId      String?       @unique @map("reservation_id") @db.Uuid
+  remark             String?
+  createdById        String?       @map("created_by") @db.Uuid
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel     Hotel     @relation(fields: [hotelId], references: [id])
+  room      Room      @relation(fields: [roomId], references: [roomId])
+  guest     Guest     @relation(fields: [guestId], references: [guestId])
+  createdBy Employee? @relation("CheckInCreatedBy", fields: [createdById], references: [employeeId])
+  checkOut  CheckOut?
+  reservation Reservation? @relation(fields: [reservationId], references: [reservationId])
+  financeTransactions FinanceTransaction[]
+
+  @@index([hotelId])
+  @@index([roomId])
+  @@index([guestId])
+  @@index([status, checkInAt])
+  @@index([createdAt])
+  @@map("check_ins")
+}
+
+model Reservation {
+  reservationId        String            @id @default(uuid()) @map("reservation_id") @db.Uuid
+  hotelId              String            @map("hotel_id") @db.Uuid
+  reservationNo        String            @unique @map("reservation_no") @db.VarChar(40)
+  guestId              String            @map("guest_id") @db.Uuid
+  roomTypeId           String            @map("room_type_id") @db.Uuid
+  roomId               String?           @map("room_id") @db.Uuid
+  expectedCheckInDate  DateTime          @map("expected_check_in_date") @db.Date
+  expectedCheckOutDate DateTime          @map("expected_check_out_date") @db.Date
+  stayDays             Int               @map("stay_days")
+  guestCount           Int               @default(1) @map("guest_count")
+  source               String            @db.VarChar(30)
+  prepaidAmount        Decimal           @default(0) @map("prepaid_amount") @db.Decimal(12, 2)
+  status               ReservationStatus @default(PENDING)
+  remark               String?
+  checkedInAt          DateTime?         @map("checked_in_at") @db.Timestamptz(6)
+  cancelledAt          DateTime?         @map("cancelled_at") @db.Timestamptz(6)
+  noShowAt             DateTime?         @map("no_show_at") @db.Timestamptz(6)
+  createdById          String?           @map("created_by") @db.Uuid
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel     Hotel     @relation(fields: [hotelId], references: [id])
+  guest     Guest     @relation(fields: [guestId], references: [guestId])
+  roomType  RoomType  @relation(fields: [roomTypeId], references: [roomTypeId])
+  room      Room?     @relation(fields: [roomId], references: [roomId])
+  checkIn   CheckIn?
+  createdBy Employee? @relation("ReservationCreatedBy", fields: [createdById], references: [employeeId])
+  financeTransactions FinanceTransaction[]
+
+  @@index([hotelId])
+  @@index([status, expectedCheckInDate])
+  @@index([roomId, expectedCheckInDate, expectedCheckOutDate])
+  @@index([roomTypeId])
+  @@index([guestId])
+  @@index([createdAt])
+  @@map("reservations")
+}
+
+model CheckOut {
+  checkOutId        String   @id @default(uuid()) @map("check_out_id") @db.Uuid
+  hotelId           String   @map("hotel_id") @db.Uuid
+  checkOutNo        String   @unique @map("check_out_no") @db.VarChar(40)
+  checkInId         String   @unique @map("check_in_id") @db.Uuid
+  roomId            String   @map("room_id") @db.Uuid
+  guestId           String   @map("guest_id") @db.Uuid
+  actualCheckOutAt  DateTime @map("actual_check_out_at") @db.Timestamptz(6)
+  receivableAmount  Decimal  @default(0) @map("receivable_amount") @db.Decimal(12, 2)
+  paidAmount        Decimal  @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  refundAmount      Decimal  @default(0) @map("refund_amount") @db.Decimal(12, 2)
+  supplementAmount  Decimal  @default(0) @map("supplement_amount") @db.Decimal(12, 2)
+  extraConsumptionAmount Decimal @default(0) @map("extra_consumption_amount") @db.Decimal(12, 2)
+  damageCompensationAmount Decimal @default(0) @map("damage_compensation_amount") @db.Decimal(12, 2)
+  deductionAmount   Decimal  @default(0) @map("deduction_amount") @db.Decimal(12, 2)
+  depositRefundAmount Decimal @default(0) @map("deposit_refund_amount") @db.Decimal(12, 2)
+  remark            String?
+  createdById       String?  @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel    Hotel     @relation(fields: [hotelId], references: [id])
+  checkIn  CheckIn   @relation(fields: [checkInId], references: [checkInId])
+  room     Room      @relation(fields: [roomId], references: [roomId])
+  guest    Guest     @relation(fields: [guestId], references: [guestId])
+  createdBy Employee? @relation("CheckOutCreatedBy", fields: [createdById], references: [employeeId])
+  financeTransactions FinanceTransaction[]
+
+  @@index([hotelId])
+  @@index([roomId])
+  @@index([guestId])
+  @@index([actualCheckOutAt])
+  @@index([createdAt])
+  @@map("check_outs")
+}
+
+model FinanceTransaction {
+  financeTransactionId String              @id @default(uuid()) @map("finance_transaction_id") @db.Uuid
+  hotelId              String              @map("hotel_id") @db.Uuid
+  transactionNo        String              @unique @map("transaction_no") @db.VarChar(40)
+  businessType         FinanceBusinessType @map("business_type")
+  incomeAmount         Decimal             @default(0) @map("income_amount") @db.Decimal(12, 2)
+  expenseAmount        Decimal             @default(0) @map("expense_amount") @db.Decimal(12, 2)
+  isRevenue            Boolean             @default(false) @map("is_revenue")
+  paymentMethod        PaymentMethod       @default(CASH) @map("payment_method")
+  roomId               String?             @map("room_id") @db.Uuid
+  guestId              String?             @map("guest_id") @db.Uuid
+  checkInId            String?             @map("check_in_id") @db.Uuid
+  checkOutId           String?             @map("check_out_id") @db.Uuid
+  reservationId        String?             @map("reservation_id") @db.Uuid
+  remark               String?
+  createdById          String?             @map("created_by") @db.Uuid
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel       Hotel        @relation(fields: [hotelId], references: [id])
+  room        Room?        @relation(fields: [roomId], references: [roomId], onDelete: SetNull)
+  guest       Guest?       @relation(fields: [guestId], references: [guestId], onDelete: SetNull)
+  checkIn     CheckIn?     @relation(fields: [checkInId], references: [checkInId], onDelete: SetNull)
+  checkOut    CheckOut?    @relation(fields: [checkOutId], references: [checkOutId], onDelete: SetNull)
+  reservation Reservation? @relation(fields: [reservationId], references: [reservationId], onDelete: SetNull)
+  createdBy   Employee?    @relation("FinanceTransactionCreatedBy", fields: [createdById], references: [employeeId], onDelete: SetNull)
+
+  @@index([hotelId])
+  @@index([businessType])
+  @@index([paymentMethod])
+  @@index([createdAt])
+  @@index([roomId])
+  @@index([guestId])
+  @@index([checkInId])
+  @@index([checkOutId])
+  @@index([reservationId])
+  @@map("finance_transactions")
+}
+
+model OperationLog {
+  operationLogId   String   @id @default(uuid()) @map("operation_log_id") @db.Uuid
+  hotelId          String?  @map("hotel_id") @db.Uuid
+  employeeId       String?  @map("employee_id") @db.Uuid
+  employeeName     String?  @map("employee_name") @db.VarChar(50)
+  employeeRoles    String?  @map("employee_roles") @db.VarChar(200)
+  moduleCode       String   @map("module_code") @db.VarChar(40)
+  moduleName       String   @map("module_name") @db.VarChar(80)
+  operationType    String   @map("operation_type") @db.VarChar(50)
+  operationObject  String?  @map("operation_object") @db.VarChar(120)
+  operationContent String   @map("operation_content")
+  ipAddress        String?  @map("ip_address") @db.VarChar(100)
+  remark           String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  hotel    Hotel?    @relation(fields: [hotelId], references: [id], onDelete: SetNull)
+  employee Employee? @relation("OperationLogEmployee", fields: [employeeId], references: [employeeId], onDelete: SetNull)
+
+  @@index([hotelId])
+  @@index([employeeId])
+  @@index([moduleCode])
+  @@index([operationType])
+  @@index([createdAt])
+  @@index([moduleCode, operationType, createdAt])
+  @@map("operation_logs")
+}
+
+model HotelSetting {
+  settingId            String   @id @default(uuid()) @map("setting_id") @db.Uuid
+  hotelId              String   @unique @map("hotel_id") @db.Uuid
+  logoUrl              String?  @map("logo_url")
+  defaultCheckInTime   String   @default("14:00") @map("default_check_in_time") @db.VarChar(5)
+  defaultCheckOutTime  String   @default("12:00") @map("default_check_out_time") @db.VarChar(5)
+  defaultDepositAmount Decimal  @default(0) @map("default_deposit_amount") @db.Decimal(12, 2)
+  enableDeposit        Boolean  @default(true) @map("enable_deposit")
+  enableReservation    Boolean  @default(true) @map("enable_reservation")
+  enableFinance        Boolean  @default(true) @map("enable_finance")
+  receiptTitle         String?  @map("receipt_title") @db.VarChar(120)
+  receiptFooter        String?  @map("receipt_footer")
+  remark               String?
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hotel Hotel @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+
+  @@map("hotel_settings")
+}

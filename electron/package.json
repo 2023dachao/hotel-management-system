@@ -1,0 +1,51 @@
+{
+  "name": "hotel-management-system-desktop",
+  "version": "0.1.0",
+  "description": "Electron desktop client shell for the online hotel management system.",
+  "author": "Hotel Management System",
+  "private": true,
+  "main": "main.js",
+  "build": {
+    "appId": "com.hotel.management.desktop",
+    "productName": "\u9152\u5e97\u7ba1\u7406\u7cfb\u7edf",
+    "copyright": "Copyright (c) 2026 Hotel Management System",
+    "electronVersion": "42.2.0",
+    "asar": true,
+    "files": [
+      "main.js",
+      "app-config.json",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "app-config.json",
+        "to": "app-config.json"
+      }
+    ],
+    "directories": {
+      "buildResources": "../build",
+      "output": "../release"
+    },
+    "win": {
+      "signAndEditExecutable": false,
+      "forceCodeSigning": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "\u9152\u5e97\u7ba1\u7406\u7cfb\u7edf"
+    }
+  }
+}
